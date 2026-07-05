@@ -1,3 +1,0 @@
-# Replace pub-0000000000000000 below with your own AdSense publisher ID
-# (the numbers from your ca-pub-... ID, keeping the "pub-" prefix).
-google.com, pub-0000000000000000, DIRECT, f08c47fec0942fa0

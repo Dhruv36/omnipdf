@@ -57,15 +57,18 @@ No server-side configuration is needed anywhere: there are no environment variab
 
 ## Google AdSense (ads)
 
-The ad plumbing is already wired in — it just needs your publisher ID:
+The AdSense loader (`ca-pub-2014899451137915`, Auto ads) is embedded in the `<head>` of
+`index.html`.
 
-1. Sign up at [adsense.google.com](https://adsense.google.com) and add your site's URL.
-2. Copy your publisher ID (looks like `ca-pub-1234567890123456`).
-3. Paste it into `ADSENSE_CLIENT` at the top of `js/ads.js`.
-4. In `ads.txt`, replace `pub-0000000000000000` with your ID and delete the comment lines.
-5. In the AdSense dashboard, enable **Auto ads** for the site — Google places ads automatically.
-6. Commit and push; ads start serving once Google approves the site (typically a few days to a
-   couple of weeks for a new site).
+How verification works for this deployment: AdSense treats all of `dhruv36.github.io` as a
+single site, and only reads `ads.txt` from the **domain root**. Both are already handled by the
+root repo (`Dhruv36/Dhruv36.github.io`), which serves https://dhruv36.github.io/ads.txt — so this
+app, living at `/omnipdf`, inherits that setup and needs no ads.txt of its own. In the AdSense
+dashboard, make sure **Auto ads** is enabled for the `dhruv36.github.io` site.
+
+If this app ever moves to its own custom domain: add that domain as a new site in AdSense, and
+serve an `ads.txt` with the line `google.com, pub-2014899451137915, DIRECT, f08c47fec0942fa0`
+from the new domain's root.
 
 Tip: AdSense's **Privacy & messaging** section can generate the EU/UK cookie-consent banner
 required to serve personalized ads there — enable it from the dashboard, no code changes needed.
