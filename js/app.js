@@ -163,7 +163,7 @@ function cssColorToRgb01(css) {
 /* ---------------- tool registry ---------------- */
 const CATEGORIES = [
   { id: 'organize', name: 'Organize', blurb: 'Merge, split, rotate and rearrange pages', color: 'var(--c-organize)' },
-  { id: 'optimize', name: 'Optimize', blurb: 'Compress and clean up documents', color: 'var(--c-optimize)' },
+  { id: 'optimize', name: 'Optimize & Inspect', blurb: 'Compress, repair, clean up and compare documents', color: 'var(--c-optimize)' },
   { id: 'to-pdf', name: 'Convert to PDF', blurb: 'Turn images, Office documents and text into PDFs', color: 'var(--c-to-pdf)' },
   { id: 'from-pdf', name: 'Convert from PDF', blurb: 'Export PDFs to images, Word, text and more', color: 'var(--c-from-pdf)' },
   { id: 'edit', name: 'Edit & Sign', blurb: 'Annotate, watermark, number and sign', color: 'var(--c-edit)' },
@@ -231,6 +231,7 @@ function filePicker(tool, state, onChange) {
   const multiple = !!tool.multiple;
   const input = el('input', { type: 'file', accept, style: 'display:none' });
   if (multiple) input.multiple = true;
+  if (tool.capture) input.setAttribute('capture', tool.capture);
   const drop = el('div', { class: 'dropzone' },
     el('div', { class: 'dz-icon' }, '📄'),
     el('div', { class: 'dz-title' }, multiple ? 'Choose files or drag & drop here' : 'Choose a file or drag & drop here'),
@@ -328,10 +329,21 @@ window.addEventListener('DOMContentLoaded', route);
 function renderHome(view) {
   document.title = 'OmniPDF — Free Online PDF Tools';
   const search = el('input', { class: 'hero-search', type: 'search', placeholder: '🔎  Search tools… e.g. merge, compress, sign' });
+  const chips = el('div', { class: 'cat-chips' });
+  for (const cat of CATEGORIES) {
+    if (!TOOLS.some(t => t.cat === cat.id)) continue;
+    chips.append(el('a', { class: 'cat-chip', href: '#cat-' + cat.id, style: 'color:' + cat.color, onclick(e) {
+      e.preventDefault();
+      const target = document.getElementById('cat-' + cat.id);
+      if (target) target.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    } }, cat.name));
+  }
   view.append(el('section', { class: 'hero' },
-    el('h1', {}, 'Every PDF tool you need, in one place'),
-    el('p', {}, 'Merge, split, compress, convert, edit, sign and protect PDF files — completely free. Everything runs in your browser: your documents are never uploaded anywhere.'),
-    search));
+    el('h1', {}, 'Every PDF tool you need, ', el('span', { class: 'grad' }, 'in one place')),
+    el('p', {}, 'Merge, split, compress, convert, edit, sign and protect PDF files — completely free. Everything runs on your device: your documents are never uploaded, saved or shared.'),
+    search,
+    el('div', { class: 'hero-stats' }, `${TOOLS.length} tools · Free & unlimited · No signup · No uploads · No watermarks`),
+    chips));
 
   const home = el('div', { class: 'tools-home' });
   const sections = [];
@@ -345,7 +357,7 @@ function renderHome(view) {
         el('h3', {}, t.name),
         el('p', {}, t.desc)));
     }
-    const section = el('section', { class: 'cat-section' },
+    const section = el('section', { class: 'cat-section', id: 'cat-' + cat.id },
       el('h2', {}, el('span', { class: 'cat-dot', style: 'background:' + cat.color }), cat.name),
       el('p', {}, cat.blurb),
       grid);

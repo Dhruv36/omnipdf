@@ -4,16 +4,19 @@ A complete PDF toolkit web app (like Sejda / Smallpdf / iLovePDF) that runs **10
 There is no backend: every file is processed locally with JavaScript, so it's private by design,
 free to host, and has no file-size credits or daily limits.
 
-## Tools included (28)
+## Tools included (43)
 
 | Category | Tools |
 |---|---|
-| **Organize** | Merge PDF · Split PDF · Extract Pages · Remove Pages · Rotate PDF · Organize PDF (visual drag & drop) |
-| **Optimize** | Compress PDF · Grayscale PDF · Flatten PDF |
-| **Convert to PDF** | Image to PDF (JPG/PNG/WebP/GIF/BMP) · Word to PDF (.docx) · Excel to PDF (.xlsx/.xls/.csv) · HTML to PDF · Text to PDF |
-| **Convert from PDF** | PDF to JPG · PDF to PNG · PDF to Word · PDF to Text · Extract Images · OCR (searchable PDF, 12 languages) |
-| **Edit & Sign** | Edit PDF (text, images, shapes, highlights, freehand) · Sign PDF (draw/type/upload signature) · Watermark · Page Numbers · Crop PDF · Edit Metadata |
-| **Security** | Protect PDF (real AES/RC4 encryption + permissions) · Unlock PDF |
+| **Organize** | Merge · Split · Split in Half · Split by Bookmarks · Alternate & Mix · Extract Pages · Remove Pages · Rotate · Flip (mirror) · Organize (visual drag & drop) · N-up · Resize |
+| **Optimize & Inspect** | Compress · Grayscale · Flatten · Repair · Remove Annotations · Compare PDFs (visual diff) |
+| **Convert to PDF** | Image to PDF (JPG/PNG/WebP/GIF/BMP) · Scan to PDF (camera) · Word to PDF (.docx) · Excel to PDF · HTML to PDF · Text to PDF |
+| **Convert from PDF** | PDF to JPG · PDF to PNG · PDF to Word · PDF to Excel · PDF to Text · Extract Images · OCR (searchable PDF, 12 languages) |
+| **Edit & Sign** | Edit PDF (text, images, shapes, highlights, freehand) · Sign PDF (draw/type/upload) · Fill PDF Forms · Watermark · Page Numbers · Header & Footer · Bates Numbering · Crop · Edit Metadata |
+| **Security** | Protect (real AES/RC4 encryption + permissions) · Unlock · Redact (permanent black-out) |
+
+Not included on purpose (they require a server or paid APIs): PowerPoint conversion, PDF/A,
+AI summarize/translate/chat, and multi-party signature requests.
 
 ## Tech
 
