@@ -209,15 +209,16 @@ function progressBar() {
   const fill = el('div', { class: 'progress-fill' });
   const label = el('div', { class: 'progress-label' });
   const root = el('div', { class: 'progress hidden' }, el('div', { class: 'progress-track' }, fill), label);
-  return {
-    root,
-    show() { root.classList.remove('hidden'); this.set(0, 'Starting…'); },
-    hide() { root.classList.add('hidden'); },
-    set(frac, text) {
-      fill.style.width = Math.round(Math.min(1, Math.max(0, frac || 0)) * 100) + '%';
-      if (text != null) label.textContent = text;
-    },
+  // Callable: prog(frac, text) === prog.set(frac, text). Custom-mount tools use both styles.
+  const prog = (frac, text) => prog.set(frac, text);
+  prog.root = root;
+  prog.show = () => { root.classList.remove('hidden'); prog.set(0, 'Starting…'); };
+  prog.hide = () => root.classList.add('hidden');
+  prog.set = (frac, text) => {
+    fill.style.width = Math.round(Math.min(1, Math.max(0, frac || 0)) * 100) + '%';
+    if (text != null) label.textContent = text;
   };
+  return prog;
 }
 
 function matchesAccept(file, accept) {

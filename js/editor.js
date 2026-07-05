@@ -220,7 +220,7 @@ function mountEditor(page, mode) {
       if (e.target.classList && e.target.classList.contains('it-text')) return; // typing, not dragging
       e.preventDefault();
       start = { x: e.clientX, y: e.clientY, left: root.offsetLeft, top: root.offsetTop };
-      root.setPointerCapture && root.setPointerCapture(e.pointerId);
+      try { root.setPointerCapture(e.pointerId); } catch (_) {}
     };
     for (const t of targets) t.addEventListener('pointerdown', down);
     root.addEventListener('pointermove', e => {
@@ -239,7 +239,7 @@ function mountEditor(page, mode) {
     handle.addEventListener('pointerdown', e => {
       e.preventDefault(); e.stopPropagation();
       start = { x: e.clientX, y: e.clientY, w: root.offsetWidth, h: root.offsetHeight };
-      handle.setPointerCapture && handle.setPointerCapture(e.pointerId);
+      try { handle.setPointerCapture(e.pointerId); } catch (_) {}
     });
     handle.addEventListener('pointermove', e => {
       if (!start) return;
@@ -266,7 +266,7 @@ function mountEditor(page, mode) {
       if (!state.drawing) return;
       e.preventDefault();
       stroking = true;
-      info.ink.setPointerCapture && info.ink.setPointerCapture(e.pointerId);
+      try { info.ink.setPointerCapture(e.pointerId); } catch (_) {}
       ctx.strokeStyle = state.color;
       ctx.lineWidth = state.penSize * 2;
       ctx.lineCap = 'round';
@@ -378,7 +378,7 @@ function signatureModal(onUse) {
     drawCanvas.addEventListener('pointerdown', e => {
       e.preventDefault();
       down = true; drew = true;
-      drawCanvas.setPointerCapture && drawCanvas.setPointerCapture(e.pointerId);
+      try { drawCanvas.setPointerCapture(e.pointerId); } catch (_) {}
       dctx.strokeStyle = penColor; dctx.lineWidth = 5; dctx.lineCap = 'round'; dctx.lineJoin = 'round';
       dctx.beginPath(); dctx.moveTo(...pos(e));
     });

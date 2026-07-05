@@ -82,6 +82,16 @@ required to serve personalized ads there — enable it from the dashboard, no co
 - **Add a tool:** call `registerTool({...})` in any JS file loaded from `index.html` — see the simple tools in `js/tools-organize.js` as templates.
 - **Remove a tool:** delete its `registerTool` block.
 
+## Testing
+
+`test-harness.html` drives **every tool end-to-end in a real browser** with synthetic files
+(PDFs, images, DOCX, XLSX, an encrypted PDF) — including simulated drag-drop, clicks and pointer
+events for the interactive tools (Sign, Edit, Organize, Crop, Fill Forms, Redact, Compare).
+
+To run it: serve the folder locally, open `/test-harness.html`, and watch the tab title — it
+changes to **HARNESS DONE** when finished; results are in `RESULTS` on the console and are
+POSTed to `/report` if the server accepts it. Run it before pushing any change to tool code.
+
 ## Honest limitations (vs. server-based services)
 
 - **Word/Excel → PDF** conversion is very good for typical documents, but not pixel-perfect for

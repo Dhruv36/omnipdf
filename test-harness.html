@@ -1,0 +1,397 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<title>OmniPDF test harness</title>
+<link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+<main id="view"></main>
+<div id="tests" style="width:900px"></div>
+
+<script src="https://cdn.jsdelivr.net/npm/@cantoo/pdf-lib@2.7.1/dist/pdf-lib.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js"></script>
+<script src="js/app.js"></script>
+<script src="js/tools-organize.js"></script>
+<script src="js/tools-convert.js"></script>
+<script src="js/tools-more.js"></script>
+<script src="js/editor.js"></script>
+
+<script>
+'use strict';
+/* Drives every registered tool with real synthetic files and posts results to /report. */
+const RESULTS = [];
+const errors = [];
+window.addEventListener('error', e => errors.push('window.onerror: ' + e.message));
+window.addEventListener('unhandledrejection', e => errors.push('unhandledrejection: ' + (e.reason && e.reason.message || e.reason)));
+
+function rec(name, status, msg) { RESULTS.push({ name, status, msg: String(msg || '') }); }
+async function post() {
+  try {
+    await fetch('/report', { method: 'POST', body: JSON.stringify({ results: RESULTS, errors, done: true }, null, 1) });
+  } catch (_) {}
+}
+setTimeout(post, 270000); // safety flush
+
+const sleep = ms => new Promise(r => setTimeout(r, ms));
+async function waitFor(fn, ms = 25000, step = 150) {
+  const t0 = Date.now();
+  while (Date.now() - t0 < ms) {
+    let v = null;
+    try { v = fn(); } catch (_) {}
+    if (v) return v;
+    await sleep(step);
+  }
+  throw new Error('waitFor timeout after ' + ms + 'ms');
+}
+function withTimeout(p, ms) {
+  return Promise.race([p, new Promise((_, rej) => setTimeout(() => rej(new Error('test timeout ' + ms + 'ms')), ms))]);
+}
+async function pagesOf(blob) {
+  const d = await PDFLib.PDFDocument.load(new Uint8Array(await blob.arrayBuffer()));
+  return d.getPageCount();
+}
+function assert(cond, msg) { if (!cond) throw new Error('assert: ' + msg); }
+
+/* ---------- synthetic assets ---------- */
+async function makeJpegFile() {
+  const c = document.createElement('canvas');
+  c.width = 600; c.height = 400;
+  const ctx = c.getContext('2d');
+  for (let i = 0; i < 300; i++) {
+    ctx.fillStyle = `rgb(${(i * 37) % 255},${(i * 71) % 255},${(i * 13) % 255})`;
+    ctx.fillRect((i * 29) % 560, (i * 47) % 360, 40, 40);
+  }
+  ctx.fillStyle = '#000'; ctx.font = '30px Arial'; ctx.fillText('TEST IMAGE', 180, 200);
+  const blob = await new Promise(r => c.toBlob(r, 'image/jpeg', 0.92));
+  return new File([blob], 'test.jpg', { type: 'image/jpeg' });
+}
+async function makePdfFile(label, opts = {}) {
+  const doc = await PDFLib.PDFDocument.create();
+  const font = await doc.embedFont(PDFLib.StandardFonts.Helvetica);
+  for (let i = 0; i < (opts.pages || 3); i++) {
+    const p = doc.addPage([400, 600]);
+    p.drawText(label + ' page ' + (i + 1), { x: 40, y: 300, size: 20, font });
+    p.drawText('Alpha Beta   Gamma', { x: 40, y: 260, size: 12, font });
+  }
+  if (opts.image) {
+    const jpg = await doc.embedJpg(new Uint8Array(await opts.image.arrayBuffer()));
+    doc.getPage(0).drawImage(jpg, { x: 40, y: 60, width: 200, height: 133 });
+  }
+  if (opts.form) {
+    const form = doc.getForm();
+    const tf = form.createTextField('fullName');
+    tf.addToPage(doc.getPage(0), { x: 40, y: 480, width: 220, height: 24 });
+    const cb = form.createCheckBox('agree');
+    cb.addToPage(doc.getPage(0), { x: 40, y: 440, width: 16, height: 16 });
+  }
+  let bytes = await doc.save();
+  if (opts.password) {
+    const e = await PDFLib.PDFDocument.load(bytes);
+    e.encrypt({ userPassword: opts.password });
+    bytes = await e.save({ useObjectStreams: false });
+  }
+  return new File([new Blob([bytes], { type: 'application/pdf' })], (opts.name || label) + '.pdf', { type: 'application/pdf' });
+}
+async function makeDocxFile() {
+  const zip = new JSZip();
+  zip.file('[Content_Types].xml', '<?xml version="1.0"?><Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/word/document.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.document.main+xml"/></Types>');
+  zip.file('_rels/.rels', '<?xml version="1.0"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="word/document.xml"/></Relationships>');
+  zip.file('word/document.xml', '<?xml version="1.0"?><w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"><w:body><w:p><w:r><w:t>Hello from DOCX test</w:t></w:r></w:p></w:body></w:document>');
+  return new File([await zip.generateAsync({ type: 'blob' })], 'test.docx');
+}
+async function makeXlsxFile() {
+  await loadScript(CDN.xlsx);
+  const wb = XLSX.utils.book_new();
+  XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet([['Name', 'Qty'], ['Apples', 3], ['Pears', 7]]), 'Sheet1');
+  return new File([new Blob([XLSX.write(wb, { bookType: 'xlsx', type: 'array' })])], 'test.xlsx');
+}
+
+/* ---------- standard-tool runner ---------- */
+async function runStandard(id, files, setup) {
+  const tool = TOOLS.find(t => t.id === id);
+  if (!tool) throw new Error('tool not registered: ' + id);
+  const state = { files };
+  const optsRoot = document.createElement('div');
+  if (tool.options) tool.options(optsRoot, state);
+  if (setup) setup(state);
+  const res = await tool.run(files, state, () => {});
+  const outputs = Array.isArray(res) ? res : res.outputs;
+  assert(outputs && outputs.length, 'no outputs');
+  for (const o of outputs) assert(o.blob && o.blob.size > 0, 'empty output ' + o.name);
+  return { outputs, note: Array.isArray(res) ? '' : (res.note || '') };
+}
+
+/* ---------- custom-tool driver ---------- */
+function dropInto(zone, file) {
+  const dt = new DataTransfer();
+  dt.items.add(file);
+  zone.dispatchEvent(new DragEvent('drop', { dataTransfer: dt, bubbles: true }));
+}
+function mountTool(id) {
+  const tool = TOOLS.find(t => t.id === id);
+  const host = document.createElement('div');
+  host.style.width = '900px';
+  document.getElementById('tests').appendChild(host);
+  tool.mount(host);
+  return host;
+}
+function clickByText(host, sel, text) {
+  const elx = [...host.querySelectorAll(sel)].find(b => b.textContent.includes(text));
+  if (!elx) throw new Error(`no ${sel} containing "${text}"`);
+  elx.click();
+  return elx;
+}
+function pointer(el2, type, x, y) {
+  const r = el2.getBoundingClientRect();
+  el2.dispatchEvent(new PointerEvent(type, { clientX: r.left + x, clientY: r.top + y, bubbles: true, pointerId: 1 }));
+}
+async function resultLink(host, ms = 40000) {
+  return waitFor(() => host.querySelector('.results-box a[download]'), ms);
+}
+
+/* ---------- test list ---------- */
+async function main() {
+  const jpgFile = await makeJpegFile();
+  const A = await makePdfFile('DocA');
+  const B = await makePdfFile('DocB');
+  const formPdf = await makePdfFile('FormDoc', { form: true, name: 'form' });
+  const imgPdf = await makePdfFile('ImgDoc', { image: jpgFile, name: 'img' });
+  const encPdf = await makePdfFile('Secret', { password: 'pw123', name: 'enc' });
+  const docxFile = await makeDocxFile();
+  const xlsxFile = await makeXlsxFile();
+
+  const tests = [
+    ['merge', async () => {
+      const { outputs } = await runStandard('merge', [A, B]);
+      assert(await pagesOf(outputs[0].blob) === 6, 'expected 6 pages');
+    }],
+    ['split', async () => {
+      const { outputs } = await runStandard('split', [A], s => { s.ranges.value = '1-2'; });
+      assert(outputs.length === 1 && await pagesOf(outputs[0].blob) === 2, 'expected one 2-page file');
+    }],
+    ['extract-pages', async () => {
+      const { outputs } = await runStandard('extract-pages', [A], s => { s.ranges.value = '1,3'; });
+      assert(await pagesOf(outputs[0].blob) === 2, 'expected 2 pages');
+    }],
+    ['remove-pages', async () => {
+      const { outputs } = await runStandard('remove-pages', [A], s => { s.ranges.value = '2'; });
+      assert(await pagesOf(outputs[0].blob) === 2, 'expected 2 pages');
+    }],
+    ['rotate', async () => {
+      const { outputs } = await runStandard('rotate', [A]);
+      const d = await PDFLib.PDFDocument.load(new Uint8Array(await outputs[0].blob.arrayBuffer()));
+      assert(d.getPage(0).getRotation().angle === 90, 'expected 90° rotation');
+    }],
+    ['alternate-mix', async () => {
+      const { outputs } = await runStandard('alternate-mix', [A, B]);
+      assert(await pagesOf(outputs[0].blob) === 6, 'expected 6 pages');
+    }],
+    ['split-half', async () => {
+      const { outputs } = await runStandard('split-half', [A]);
+      assert(await pagesOf(outputs[0].blob) === 6, 'expected 6 half-pages');
+    }],
+    ['split-bookmarks (graceful no-bookmarks)', async () => {
+      try { await runStandard('split-bookmarks', [A]); throw new Error('should have thrown'); }
+      catch (e) { assert(/bookmark/i.test(e.message), 'unexpected error: ' + e.message); }
+    }],
+    ['n-up', async () => {
+      const { outputs } = await runStandard('n-up', [A]);
+      assert(await pagesOf(outputs[0].blob) === 2, 'expected 2 sheets');
+    }],
+    ['resize', async () => {
+      const { outputs } = await runStandard('resize', [A]);
+      const d = await PDFLib.PDFDocument.load(new Uint8Array(await outputs[0].blob.arrayBuffer()));
+      assert(Math.abs(d.getPage(0).getWidth() - 595.28) < 1, 'expected A4 width');
+    }],
+    ['flip', async () => {
+      const { outputs } = await runStandard('flip', [A]);
+      assert(await pagesOf(outputs[0].blob) === 3, 'expected 3 pages');
+    }],
+    ['compress', async () => {
+      const { outputs } = await runStandard('compress', [A]);
+      assert(await pagesOf(outputs[0].blob) === 3, 'expected 3 pages');
+    }],
+    ['grayscale', async () => { await runStandard('grayscale', [A]); }],
+    ['flatten', async () => {
+      const { note } = await runStandard('flatten', [formPdf]);
+      assert(/flattened/i.test(note), 'expected flatten note, got: ' + note);
+    }],
+    ['repair', async () => { await runStandard('repair', [A]); }],
+    ['remove-annotations', async () => {
+      const { note } = await runStandard('remove-annotations', [formPdf]);
+      assert(/2 annotations/.test(note), 'expected 2 annotations removed, got: ' + note);
+    }],
+    ['jpg-to-pdf', async () => {
+      const { outputs } = await runStandard('jpg-to-pdf', [jpgFile]);
+      assert(await pagesOf(outputs[0].blob) === 1, 'expected 1 page');
+    }],
+    ['scan-to-pdf', async () => {
+      const { outputs } = await runStandard('scan-to-pdf', [jpgFile]);
+      assert(await pagesOf(outputs[0].blob) === 1, 'expected 1 page');
+    }],
+    ['word-to-pdf', async () => {
+      const { outputs } = await runStandard('word-to-pdf', [docxFile]);
+      assert(outputs[0].blob.size > 1000, 'suspiciously small pdf');
+    }],
+    ['excel-to-pdf', async () => {
+      const { outputs } = await runStandard('excel-to-pdf', [xlsxFile]);
+      assert(outputs[0].blob.size > 1000, 'suspiciously small pdf');
+    }],
+    ['html-to-pdf', async () => {
+      const { outputs } = await runStandard('html-to-pdf', [], s => { s.pasted.value = '<h1>Hello</h1><p>World</p>'; });
+      assert(outputs[0].blob.size > 1000, 'suspiciously small pdf');
+    }],
+    ['text-to-pdf', async () => {
+      const { outputs } = await runStandard('text-to-pdf', [], s => { s.pasted.value = 'Hello\n\nWorld '.repeat(300); });
+      assert(await pagesOf(outputs[0].blob) >= 1, 'expected pages');
+    }],
+    ['pdf-to-jpg', async () => {
+      const { outputs } = await runStandard('pdf-to-jpg', [A]);
+      assert(outputs.length === 3 && outputs.every(o => o.blob.size > 1000), 'expected 3 jpgs');
+    }],
+    ['pdf-to-png', async () => {
+      const { outputs } = await runStandard('pdf-to-png', [A]);
+      assert(outputs.length === 3, 'expected 3 pngs');
+    }],
+    ['pdf-to-word', async () => {
+      const { outputs } = await runStandard('pdf-to-word', [A]);
+      assert((await outputs[0].blob.text()).includes('DocA'), 'doc should contain source text');
+    }],
+    ['pdf-to-text', async () => {
+      const { outputs } = await runStandard('pdf-to-text', [A]);
+      assert((await outputs[0].blob.text()).includes('DocA page 2'), 'txt should contain source text');
+    }],
+    ['pdf-to-excel', async () => {
+      const { outputs } = await runStandard('pdf-to-excel', [A]);
+      assert(outputs[0].blob.size > 500, 'xlsx too small');
+    }],
+    ['extract-images', async () => {
+      const { outputs } = await runStandard('extract-images', [imgPdf]);
+      assert(outputs.length >= 1, 'expected at least one image');
+    }],
+    ['protect', async () => {
+      const { outputs } = await runStandard('protect', [A], s => { s.userPw.value = 'newpw'; });
+      let locked = false;
+      try { await PDFLib.PDFDocument.load(new Uint8Array(await outputs[0].blob.arrayBuffer())); } catch (_) { locked = true; }
+      assert(locked, 'output should be encrypted');
+    }],
+    ['unlock', async () => {
+      const { outputs } = await runStandard('unlock', [encPdf], s => { s.pw.value = 'pw123'; });
+      assert(await pagesOf(outputs[0].blob) === 3, 'unlocked pdf should open freely');
+    }],
+    ['unlock (wrong password rejected)', async () => {
+      try { await runStandard('unlock', [encPdf], s => { s.pw.value = 'nope'; }); throw new Error('should have thrown'); }
+      catch (e) { assert(/password|decrypt/i.test(e.message), 'unexpected error: ' + e.message); }
+    }],
+    ['watermark', async () => { await runStandard('watermark', [A]); }],
+    ['page-numbers', async () => { await runStandard('page-numbers', [A]); }],
+    ['header-footer', async () => {
+      await runStandard('header-footer', [A], s => { s.headText.value = 'Report {page} of {total}'; });
+    }],
+    ['bates', async () => {
+      const { note } = await runStandard('bates', [A, B], s => { s.prefix.value = 'C-'; });
+      assert(note.includes('C-000001') && note.includes('C-000006'), 'expected range note, got: ' + note);
+    }],
+    ['metadata', async () => {
+      const { outputs } = await runStandard('metadata', [A], s => { s.title.value = 'My Title'; });
+      const d = await PDFLib.PDFDocument.load(new Uint8Array(await outputs[0].blob.arrayBuffer()), { updateMetadata: false });
+      assert(d.getTitle() === 'My Title', 'title not set: ' + d.getTitle());
+    }],
+    ['ocr', async () => { rec('ocr', 'SKIP', 'skipped in harness: downloads ~15MB language model'); return 'skipped'; }],
+
+    /* ---- custom-mount tools, driven through the real UI ---- */
+    ['organize (UI flow)', async () => {
+      const host = mountTool('organize');
+      dropInto(host.querySelector('.dropzone'), A);
+      await waitFor(() => host.querySelectorAll('.page-card').length === 3);
+      clickByText(host, 'button', 'Save organized PDF');
+      await resultLink(host);
+      host.remove();
+    }],
+    ['crop (UI flow)', async () => {
+      const host = mountTool('crop');
+      dropInto(host.querySelector('.dropzone'), A);
+      await waitFor(() => host.querySelector('.crop-rect'));
+      clickByText(host, 'button', 'Crop PDF');
+      await resultLink(host);
+      host.remove();
+    }],
+    ['sign-pdf (UI flow — regression)', async () => {
+      const host = mountTool('sign-pdf');
+      dropInto(host.querySelector('.dropzone'), A);
+      await waitFor(() => host.querySelectorAll('.pg-wrap').length === 3);
+      clickByText(host, '.tb-btn', 'Text');
+      const overlay = host.querySelector('.pg-overlay');
+      pointer(overlay, 'pointerdown', 120, 120);
+      await waitFor(() => host.querySelector('.item.it-text'));
+      clickByText(host, 'button', 'Sign & Download');
+      await resultLink(host);
+      host.remove();
+    }],
+    ['edit-pdf (UI flow)', async () => {
+      const host = mountTool('edit-pdf');
+      dropInto(host.querySelector('.dropzone'), A);
+      await waitFor(() => host.querySelectorAll('.pg-wrap').length === 3);
+      clickByText(host, '.tb-btn', 'Box');
+      const overlay = host.querySelector('.pg-overlay');
+      pointer(overlay, 'pointerdown', 150, 150);
+      await waitFor(() => host.querySelector('.item.it-rect'));
+      clickByText(host, 'button', 'Save & Download');
+      await resultLink(host);
+      host.remove();
+    }],
+    ['fill-forms (UI flow)', async () => {
+      const host = mountTool('fill-forms');
+      dropInto(host.querySelector('.dropzone'), formPdf);
+      await waitFor(() => host.querySelector('.opt-row input'));
+      host.querySelector('.opt-row input').value = 'Dhruv';
+      clickByText(host, 'button', 'Save filled PDF');
+      await resultLink(host);
+      host.remove();
+    }],
+    ['redact (UI flow)', async () => {
+      const host = mountTool('redact');
+      dropInto(host.querySelector('.dropzone'), A);
+      await waitFor(() => host.querySelectorAll('.rd-overlay').length === 3);
+      const ov = host.querySelector('.rd-overlay');
+      pointer(ov, 'pointerdown', 20, 20);
+      pointer(ov, 'pointermove', 140, 80);
+      pointer(ov, 'pointerup', 140, 80);
+      await waitFor(() => host.querySelector('.rd-box'));
+      clickByText(host, 'button', 'Apply redactions');
+      await resultLink(host);
+      host.remove();
+    }],
+    ['compare (UI flow)', async () => {
+      const host = mountTool('compare');
+      const zones = host.querySelectorAll('.dropzone');
+      dropInto(zones[0], A);
+      dropInto(zones[1], B);
+      const btn = await waitFor(() => {
+        const b = [...host.querySelectorAll('button')].find(x => x.textContent.trim() === 'Compare');
+        return b && !b.disabled ? b : null;
+      });
+      btn.click();
+      await waitFor(() => [...host.querySelectorAll('h3')].filter(h => h.textContent.startsWith('Page ')).length === 3, 40000);
+      host.remove();
+    }],
+  ];
+
+  for (const [name, fn] of tests) {
+    try {
+      const r = await withTimeout(fn(), 60000);
+      if (r !== 'skipped') rec(name, 'PASS');
+    } catch (err) {
+      rec(name, 'FAIL', (err && err.message) || err);
+    }
+  }
+  await post();
+  document.title = 'HARNESS DONE';
+}
+
+window.addEventListener('load', () => { main().catch(async err => { errors.push('main crashed: ' + (err.message || err)); await post(); }); });
+</script>
+</body>
+</html>

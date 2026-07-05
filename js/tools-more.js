@@ -475,7 +475,7 @@ registerTool({
         start = pos(e);
         boxEl = el('div', { class: 'rd-box' });
         info.overlay.append(boxEl);
-        info.overlay.setPointerCapture && info.overlay.setPointerCapture(e.pointerId);
+        try { info.overlay.setPointerCapture(e.pointerId); } catch (_) {}
       });
       info.overlay.addEventListener('pointermove', e => {
         if (!start || !boxEl) return;
@@ -558,6 +558,7 @@ registerTool({
     goBtn.addEventListener('click', async () => {
       stage.innerHTML = '';
       resultsEl.innerHTML = '';
+      goBtn.disabled = true;
       prog.show();
       let pa = null, pb = null;
       try {
