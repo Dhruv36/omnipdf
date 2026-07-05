@@ -1,0 +1,44 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>OmniPDF — Free Online PDF Tools</title>
+<meta name="description" content="Free online PDF tools: merge, split, compress, convert, edit, sign, watermark, OCR, protect and unlock PDFs. 100% private — files never leave your browser.">
+<link rel="icon" href="data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22><rect width=%22100%22 height=%22100%22 rx=%2220%22 fill=%22%23e11d48%22/><text x=%2250%22 y=%2268%22 font-size=%2246%22 font-family=%22Arial%22 font-weight=%22bold%22 fill=%22white%22 text-anchor=%22middle%22>P</text></svg>">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Dancing+Script:wght@600&family=Caveat:wght@600&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+
+<header class="site-header">
+  <a class="logo" href="#/"><span class="logo-badge">PDF</span> Omni<strong>PDF</strong></a>
+  <nav class="site-nav">
+    <a href="#/">All tools</a>
+    <span class="privacy-pill" title="Files are processed locally in your browser and are never uploaded to any server.">🔒 100% in your browser</span>
+  </nav>
+</header>
+
+<main id="view"></main>
+
+<footer class="site-footer">
+  <div class="footer-inner">
+    <p><strong>OmniPDF</strong> — every tool runs locally in your browser. Your documents are never uploaded to a server.</p>
+    <p class="muted">Free &amp; unlimited · No signup · Works offline after first load</p>
+  </div>
+</footer>
+
+<!-- Core libraries (loaded eagerly). Heavier libs (Word/Excel/OCR) load on demand. -->
+<script src="https://cdn.jsdelivr.net/npm/@cantoo/pdf-lib@2.7.1/dist/pdf-lib.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js"></script>
+
+<script src="js/ads.js"></script>
+<script src="js/app.js"></script>
+<script src="js/tools-organize.js"></script>
+<script src="js/tools-convert.js"></script>
+<script src="js/editor.js"></script>
+</body>
+</html>
